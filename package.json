@@ -1,0 +1,15 @@
+{
+  "name": "up-google-researcher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Own-code research pipeline: real Chrome + Gemini UI, agy and built-in search as fallbacks",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "playwright-core": "^1.52.0",
+    "zod": "^3.24.0"
+  }
+}
