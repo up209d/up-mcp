@@ -42,7 +42,7 @@ server.registerTool('gemini_ask', {
     );
   }
   record('gemini_ask', result.limited ? 'limit' : 'ok');
-  return textResult({ limited: result.limited, answer: result.text });
+  return textResult({ limited: result.limited, answer: result.text ?? null, reason: result.reason ?? null });
 });
 
 server.registerTool('web_search', {

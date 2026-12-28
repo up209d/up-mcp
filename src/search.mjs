@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core';
 import { CDP_URL } from './chrome-manager.mjs';
 
 async function withPage(fn) {
-  const browser = await chromium.connectOverCDP(CDP_URL);
+  const browser = await chromium.connectOverCDP(CDP_URL, { timeout: 15_000 });
   try {
     const ctx = browser.contexts()[0] ?? (await browser.newContext());
     // Dedicated profile: sweep orphan tabs from killed runs before opening one.

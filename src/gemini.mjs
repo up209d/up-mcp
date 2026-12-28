@@ -6,6 +6,8 @@ import { CDP_URL, STATE_DIR } from './chrome-manager.mjs';
 
 const PACING_FILE = join(STATE_DIR, 'last-gemini-done');
 const MIN_GAP_MS = 3000; // +3s after each completed query, per spec
+const HARD_DEADLINE_MS = 180_000; // whole operation never hangs past 3 minutes
+const WAIT_MS = 150_000; // max per response wait
 
 const LIMIT_RE = /(reached your (limit|capacity)|try again later|you've hit|quota|rate.?limit|too many requests)/i;
 
@@ -114,11 +116,11 @@ async function bodySlice(page, prompt) {
 
 // Done when structured extraction finds a complete-marked response, or when the
 // body slice is non-empty and stable across two polls (streaming changes it).
-async function waitForResponse(page, prompt, timeoutMs = 240_000) {
-  const deadline = Date.now() + timeoutMs;
+async function waitForResponse(page, prompt, deadline) {
+  const end = deadline ?? Date.now() + WAIT_MS;
   let prev = null;
   let stableSince = 0;
-  while (Date.now() < deadline) {
+  while (Date.now() < end) {
     await page.waitForTimeout(4000);
     const structured = (await isComplete(page)) ? await extractResponse(page) : null;
     if (structured) return structured;
@@ -157,7 +159,8 @@ export async function geminiAsk(prompt, target = 'gemini') {
     ? 'https://aistudio.google.com/prompts/new_chat'
     : 'https://gemini.google.com/app';
 
-  const browser = await chromium.connectOverCDP(CDP_URL);
+  const deadline = Date.now() + HARD_DEADLINE_MS;
+  const browser = await chromium.connectOverCDP(CDP_URL, { timeout: 15_000 });
   try {
     const ctx = browser.contexts()[0] ?? (await browser.newContext());
     const page = await getWorkTab(ctx, target);
@@ -194,7 +197,7 @@ export async function geminiAsk(prompt, target = 'gemini') {
         }
       }
 
-      let text = await waitForResponse(page, prompt);
+      let text = await waitForResponse(page, prompt, deadline);
 
       const pageText = text ?? (await page.locator('body').innerText().catch(() => ''));
       const limited = LIMIT_RE.test(pageText);
@@ -204,6 +207,11 @@ export async function geminiAsk(prompt, target = 'gemini') {
       const shot = await page.screenshot();
       writeFileSync(join(STATE_DIR, 'last-failure.png'), shot);
       return { ok: false, limited, reason: 'extraction-failed', screenshot: shot };
+    } catch (e) {
+      // Google hanging or any page error becomes a structured failure, not a hang.
+      const shot = await page.screenshot().catch(() => null);
+      if (shot) writeFileSync(join(STATE_DIR, 'last-failure.png'), shot);
+      return { ok: false, limited: false, reason: `error: ${e.message}`, screenshot: shot ?? undefined };
     } finally {
       // Work tab stays open on purpose: one tab total, reused by every query.
     }
