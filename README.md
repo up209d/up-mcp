@@ -1,60 +1,54 @@
-# up-google-researcher
+# up-google-researcher-mcp
 
-Own-code research pipeline: asks Google's Gemini web UI through a dedicated,
-logged-in Chrome (headless, background), with the agy CLI and built-in search
-as reported fallbacks. Built to avoid burning paid API quota for research.
+Research without burning paid API quota: asks Google's Gemini web UI through a dedicated,
+logged-in, **headless** Chrome - owned code end to end. agy CLI and built-in search exist
+only as reported fallbacks.
+
+**Docs site**: `docs/` is a GitHub Pages source (Jekyll, no build step). Enable it with
+Settings -> Pages -> Deploy from a branch -> `main` / `/docs`.
+
+| Doc | Contents |
+| --- | --- |
+| [docs/index.md](docs/index.md) | Overview, tool table, quick start, publishing |
+| [docs/getting-started.md](docs/getting-started.md) | Setup, login, new machines, state layout |
+| [docs/usage.md](docs/usage.md) | Skill modes, tools, fallback chain, source attribution |
+| [docs/architecture.md](docs/architecture.md) | Components, extraction layers, timeouts, pacing |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Symptoms, causes, fixes |
+| [docs/design-decisions.md](docs/design-decisions.md) | The audit trail of every choice |
+
+## Quick start
+
+```bash
+npm install
+pi mcp add up-google-researcher-mcp -- $(which node) "$PWD/src/server.mjs"
+# in ~/.pi/agent/mcp.json add: "exposure": "direct", "timeout": 300
+node src/chrome-manager.mjs setup    # one-time headed Google login
+node src/chrome-manager.mjs verify
+node src/chrome-manager.mjs restart  # headless background from here on
+```
+
+Then `/skill:up-google-researcher-mcp` in pi.
 
 ## Pieces
 
-- `src/chrome-manager.mjs` - dedicated Chrome lifecycle: probe, auto-start
-  (headless), one-time headed login setup, verify, restart, stop.
-- `src/gemini.mjs` - `geminiAsk`: one persistent work tab, fresh conversation
-  per query, layered extraction (structured selectors -> geometry-based region
-  read -> screenshot for vision fallback), limit-banner detection, +3s pacing.
-- `src/search.mjs` - `webSearch` / `fetchPage` through the same real Chrome.
-- `src/usage.mjs` - local query counter + limit-event log.
-- `src/server.mjs` - MCP server (stdio) exposing gemini_ask, web_search,
-  fetch_page, report_usage with direct exposure.
+- `src/chrome-manager.mjs` - dedicated Chrome lifecycle: probe, headless auto-start,
+  headed one-time login, verify, restart, stop
+- `src/gemini.mjs` - `geminiAsk`: one work tab, fresh chat per query, layered extraction
+  (structured -> geometry -> vision), limit detection, +3s pacing, 180s hard deadline
+- `src/search.mjs` - `webSearch` / `fetchPage` through the same real Chrome
+- `src/usage.mjs` - local counter + limit-event log, fallback breakdown
+- `src/server.mjs` - MCP stdio server: gemini_ask, web_search, fetch_page,
+  record_fallback, report_usage (direct exposure)
 
-State lives outside the repo: `~/.pi/agent/up-google-researcher-state/`
-(Chrome profile with Google cookies, usage.json, chrome-version.log,
-last-failure.png). Never commit it.
+## State (never committed)
 
-## Commands
+`~/.pi/agent/up-google-researcher-mcp-state/`: Chrome profile (Google cookies), usage.json,
+chrome-version.log, last-failure.png, last-gemini-done.
 
-```bash
-node src/chrome-manager.mjs status     # is the dedicated Chrome up?
-node src/chrome-manager.mjs start      # start headless if down
-node src/chrome-manager.mjs setup      # ONE TIME: headed window for Google login
-node src/chrome-manager.mjs verify     # check login cookies
-node src/chrome-manager.mjs restart    # stop + start headless (after setup login)
-node src/chrome-manager.mjs stop
-```
+## Maintenance notes
 
-The resident instance runs headless (`--headless=new`, UA override,
-AutomationControlled disabled) so it never interrupts the desktop. Only
-`setup` shows a window, for the one-time manual login.
-
-## Setup on a new machine
-
-1. `git clone` this repo, then `npm install`.
-2. Register the MCP server with that machine's node path:
-   `pi mcp add up-google-researcher -- <node-bin> <repo>/src/server.mjs`
-   and set `"exposure": "direct"` on the entry in `~/.pi/agent/mcp.json`.
-3. Chrome detection: macOS/Windows use fixed install paths, Linux uses PATH
-   (`google-chrome`); override with `UGR_CHROME_BIN=/path/to/chrome`.
-4. `node src/chrome-manager.mjs setup` - log into Google in the headed window
-   (the profile is NOT portable between machines; log in fresh here), then
-   `verify`, then `restart` to go headless.
-5. Copy the skill: `~/.pi/agent/skills/up-google-researcher/SKILL.md`.
-
-## Extraction notes
-
-The Gemini app DOM is Angular-based and changes. Extraction order:
-1. Structured: `div.markdown`, `message-content`, `.model-response-text`,
-   `.response-content` when `.response-footer.complete` is present.
-2. Geometry: visible text between the user bubble bottom and composer top
-   (plain-text answers skip the markdown wrapper; text search is ambiguous
-   because the prompt text appears in several visible spots).
-3. Vision: screenshot returned as an image block for the model to read.
-Failure screenshots are saved to the state dir as `last-failure.png`.
+- The Gemini app DOM changes; extraction degrades to the vision layer instead of failing.
+  Update `RESPONSE_CONTAINERS` in `src/gemini.mjs` when vision fallbacks get frequent.
+- Chrome auto-updates are absorbed by probe-and-relaunch; version history lives in
+  `chrome-version.log`.
+- pi sessions need `/reload` after MCP config or server changes.
