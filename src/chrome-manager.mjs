@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 
-export const STATE_DIR = join(homedir(), '.pi', 'agent', 'up-google-researcher-state');
+export const STATE_DIR = join(homedir(), '.pi', 'agent', 'up-google-researcher-mcp-state');
 export const PROFILE_DIR = join(STATE_DIR, 'chrome-profile');
 export const VERSION_LOG = join(STATE_DIR, 'chrome-version.log');
 export const CDP_PORT = 9333;

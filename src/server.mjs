@@ -22,7 +22,7 @@ function imageResult(note, buffer) {
   };
 }
 
-const server = new McpServer({ name: 'up-google-researcher', version: '0.1.0' });
+const server = new McpServer({ name: 'up-google-researcher-mcp', version: '0.1.0' });
 
 server.registerTool('gemini_ask', {
   description: 'Ask the Gemini web UI (real logged-in Chrome) a research question and get the answer text. Falls back to a screenshot for the model to read if DOM extraction fails.',
