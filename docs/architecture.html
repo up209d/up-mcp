@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>up-google-researcher-mcp - Architecture</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <a href="index.html">Home</a>
+      <a href="getting-started.html">Getting started</a>
+      <a href="usage.html">Usage</a>
+      <a href="architecture.html" class="active">Architecture</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+      <a href="design-decisions.html">Design decisions</a>
+</nav>
+<main>
+<h1>Architecture</h1>
+<h2>Components</h2>
+<pre><code>pi (skill: up-google-researcher-mcp)
+  |
+  +-- MCP stdio server (src/server.mjs)
+        |
+        +-- gemini.mjs   -&gt; dedicated Chrome (headless, CDP :9333) -&gt; Gemini web UI
+        +-- search.mjs   -&gt; same Chrome -&gt; google.com search / any page
+        +-- usage.mjs    -&gt; local counter + limit events
+        |
+        +-- chrome-manager.mjs -&gt; probe / start / stop / setup / verify</code></pre>
+<p>The MCP server is a thin stdio process. It owns no browser state itself: every operation connects over CDP to the dedicated Chrome instance, does its work, and detaches. Chrome stays resident 24/7; the server restarts never touch it.</p>
+<h2>The dedicated Chrome</h2>
+<ul>
+<li>System Chrome stable, own profile dir, CDP port 9333 bound to localhost.</li>
+<li>Resident: probe before every operation, auto-start if down, never auto-stopped.</li>
+<li>Headless by default (<code>--headless=new</code>, UA override,</li>
+</ul>
+<p>  <code>--disable-blink-features=AutomationControlled</code>) so it never interrupts the desktop.</p>
+<ul>
+<li>One persistent work tab per target. The profile is dedicated, so any other tab in it is</li>
+</ul>
+<p>  an orphan from a killed run and gets swept on connect.</p>
+<ul>
+<li>Chrome version + timestamp appended to <code>chrome-version.log</code> on every attach, so</li>
+</ul>
+<p>  update-related breakage can be confirmed or ruled out from history.</p>
+<h2>Extraction layers (gemini_ask)</h2>
+<p>The Gemini app DOM is Angular-based and changes. Extraction degrades gracefully through three layers instead of failing:</p>
+<ol>
+<li><strong>Structured</strong>: <code>div.markdown</code>, <code>message-content</code>, <code>.model-response-text</code>,</li>
+</ol>
+<p>   <code>.response-content</code>, gated on <code>.response-footer.complete</code>. Works for normal markdown    answers.</p>
+<ol>
+<li><strong>Geometry</strong>: visible text nodes lying between the user bubble's bottom edge and the</li>
+</ol>
+<p>   composer's top edge. Plain-text answers skip the markdown wrapper, and text search is    ambiguous here because the prompt text appears in several visible spots (user bubble,    composer echo, offscreen Quill clipboard copy). Geometry sidesteps all of it.</p>
+<ol>
+<li><strong>Vision</strong>: a screenshot returned as an image block for the model to read. The safety</li>
+</ol>
+<p>   net that makes selector rot a non-event; failures also save <code>last-failure.png</code>.</p>
+<p>Completion detection: structured path uses the <code>.complete</code> footer class; the geometry path uses stability of the region text across two 4-second polls (streaming changes it).</p>
+<h2>Timeouts and deadlines</h2>
+<table><thead><tr><th>CDP connect</th><th>15s</th></tr></thead><tbody><tr><td>Page navigation</td><td>60s</td></tr><tr><td>Composer find</td><td>~20s with onboarding re-dismiss retries</td></tr><tr><td>Send confirmation</td><td>15s x2, then structured <code>send-failed</code></td></tr><tr><td>Response wait</td><td>180s whole-operation hard deadline (150s per wait)</td></tr><tr><td>pi MCP per-request</td><td>300s (raised from the 60s default in mcp.json)</td></tr></tbody></table>
+<p>Any thrown error is caught and returned as <code>{ ok: false, reason }</code> with a best-effort screenshot. No path hangs forever.</p>
+<h2>Fallback chain and provenance</h2>
+<p>UI -&gt; agy -&gt; built-in search, each step recorded (<code>record_fallback</code>) and reported. Every payload carries <code>source</code> and <code>extraction</code> so the transcript, the usage counter, and the human-readable summary all agree on where an answer came from.</p>
+<h2>Why custom MCP instead of playwright-mcp or an extension</h2>
+<ul>
+<li><strong>Ownership</strong>: the selector/scraping logic is ours; nothing third-party decides when it</li>
+</ul>
+<p>  breaks.</p>
+<ul>
+<li><strong>Token economy</strong>: one purpose-built tool call per query instead of a generic browser</li>
+</ul>
+<p>  toolchain forcing accessibility snapshots into context.</p>
+<ul>
+<li><strong>Control</strong>: pacing, deadlines, tab sweeping, and provenance live in one place.</li>
+</ul>
+<p>playwright-core remains only as a low-level CDP driver library.</p>
+</main>
+<footer>Generated from <code>guides/</code> by <code>scripts/build-docs.mjs</code>. Edit the markdown, re-run the script.</footer>
+</body>
+</html>

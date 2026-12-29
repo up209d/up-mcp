@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>up-google-researcher-mcp - Home</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <a href="index.html" class="active">Home</a>
+      <a href="getting-started.html">Getting started</a>
+      <a href="usage.html">Usage</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+      <a href="design-decisions.html">Design decisions</a>
+</nav>
+<main>
+<h1>up-google-researcher-mcp</h1>
+<p>Research without burning paid API quota.</p>
+<p><code>up-google-researcher-mcp</code> asks Google's <strong>Gemini web UI</strong> the way a human does - through a dedicated, logged-in Chrome instance running headless in the background - and scrapes the answer back as structured text. The agy CLI and built-in search exist only as <strong>reported fallbacks</strong>, never as silent replacements.</p>
+<p>Every line of the pipeline is owned code in this repo. No third-party research service, no API keys, no per-query billing.</p>
+<h2>Why</h2>
+<p>Paid research APIs and CLI quota drain fast: a handful of questions can eat a meaningful slice of a weekly limit. The Gemini web app, used interactively through a real browser, is effectively free under an existing subscription. This project turns that surface into a proper research tool:</p>
+<ul>
+<li>real Chrome binary, real profile, real session - the normality cover story</li>
+<li>headless by default - never interrupts the desktop</li>
+<li>layered extraction - structured DOM, then geometry, then vision as safety net</li>
+<li>hard deadlines everywhere - a hung Google never stalls the pipeline</li>
+<li>full provenance - every answer carries the source that produced it</li>
+</ul>
+<h2>What it does</h2>
+<table><thead><tr><th><code>gemini_ask</code></th><th><code>gemini-app</code> or <code>aistudio</code></th><th>Answer text, <code>source</code>, <code>extraction</code> (<code>dom</code>/<code>vision</code>), limit flag</th></tr></thead><tbody><tr><td><code>web_search</code></td><td><code>google-chrome-search</code></td><td>Top results as markdown (title, URL, snippet)</td></tr><tr><td><code>fetch_page</code></td><td><code>chrome-page</code></td><td>Rendered page text or screenshot</td></tr><tr><td><code>record_fallback</code></td><td>-</td><td>Logs agy / built-in-search use into the local counter</td></tr><tr><td><code>report_usage</code></td><td>-</td><td>Query + fallback counts per hour/day, limit events</td></tr></tbody></table>
+<h2>Quick start</h2>
+<pre><code>git clone &lt;this repo&gt; &amp;&amp; cd up-google-researcher-mcp
+npm install
+pi mcp add up-google-researcher-mcp -- $(which node) "$PWD/src/server.mjs"
+# set "exposure": "direct" and "timeout": 300 on the entry in ~/.pi/agent/mcp.json
+node src/chrome-manager.mjs setup    # one-time: headed window, log into Google
+node src/chrome-manager.mjs verify   # confirm login cookies
+node src/chrome-manager.mjs restart  # switch to headless background mode</code></pre>
+<p>Then in pi: <code>/skill:up-google-researcher-mcp</code> and ask a question.</p>
+<h2>Documentation</h2>
+<ul>
+<li><a href="getting-started.html">Getting started</a> - setup, login, new machines</li>
+<li><a href="usage.html">Usage</a> - skill modes, tools, fallback chain, source attribution</li>
+<li><a href="architecture.html">Architecture</a> - components, extraction layers, timeouts, pacing</li>
+<li><a href="troubleshooting.html">Troubleshooting</a> - symptoms, causes, fixes</li>
+<li><a href="design-decisions.html">Design decisions</a> - why each choice was made</li>
+</ul>
+<h2>Publishing this site</h2>
+<p>The site in <code>docs/</code> is plain static HTML - no Jekyll, no build step on GitHub's side:</p>
+<ol>
+<li>Edit the markdown sources in <code>guides/</code>.</li>
+<li>Regenerate: <code>node scripts/build-docs.mjs</code> (writes <code>docs/*.html</code> + <code>style.css</code>).</li>
+<li>Commit both. GitHub Pages then just serves the folder.</li>
+</ol>
+<p>Enable it once: Settings -&gt; Pages -&gt; Source: <strong>Deploy from a branch</strong>, Branch: <code>main</code>, folder: <code>/docs</code>. The site appears at <code>https://&lt;user&gt;.github.io/&lt;repo&gt;/</code> within a minute or two. Any other static host works too, since the folder is self-contained HTML.</p>
+</main>
+<footer>Generated from <code>guides/</code> by <code>scripts/build-docs.mjs</code>. Edit the markdown, re-run the script.</footer>
+</body>
+</html>

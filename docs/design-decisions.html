@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>up-google-researcher-mcp - Design decisions</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <a href="index.html">Home</a>
+      <a href="getting-started.html">Getting started</a>
+      <a href="usage.html">Usage</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+      <a href="design-decisions.html" class="active">Design decisions</a>
+</nav>
+<main>
+<h1>Design decisions</h1>
+<p>Recorded decisions with the reasoning and the rejected alternatives. This is the audit trail for "why is it like this".</p>
+<h2>1. Own the code: custom MCP server</h2>
+<p><strong>Chosen</strong>: thin custom MCP server; playwright-core only as a CDP driver library. <strong>Rejected</strong>: raw playwright-mcp (generic toolchain, snapshot-heavy context, third-party decides breakage), pi extension (most plumbing for same automation value). <strong>Why</strong>: the owner wants to maintain it, not depend on a third party. One purpose-built tool call per query keeps context small; pacing, deadlines, tab sweeping and provenance live in one owned place.</p>
+<h2>2. Dedicated Chrome instance, resident, headless</h2>
+<p><strong>Chosen</strong>: own profile dir + CDP port 9333, runs 24/7, auto-start if down, never auto-stopped, headless in background. <strong>Rejected</strong>: daily Chrome (automation touches real tabs/sessions), per-query launch (cold-start every query, repeated fresh launches look less human), idle-timeout shutdown (extra moving part for no real gain). <strong>Why</strong>: isolation from the daily browser; resident means warm session and instant attach; headless means the desktop is never interrupted. Login survives updates because cookies live in the profile.</p>
+<h2>3. Chrome stable, not Chromium/Canary</h2>
+<p><strong>Why</strong>: the goal is maximum normality, not anonymity. Stable Chrome + real profile + human pacing looks like a heavy user. Chromium carries an anomaly signal; Canary buys instability for zero benefit once the profile is isolated. Auto-updates stay on: a stale version is itself a bot signal. Updates are absorbed by probe-and-relaunch.</p>
+<h2>4. Layered extraction, vision as safety net</h2>
+<p><strong>Chosen</strong>: structured selectors -&gt; geometry region read -&gt; screenshot for the model. <strong>Rejected</strong>: vision-only (token tax on every query, accuracy risk on long text), selectors-only (dies on every Google redesign). <strong>Why</strong>: the DOM is Angular-based and owned by someone else. Vision-only was rejected as the primary path but accepted as the fallback that makes selector rot survivable.</p>
+<h2>5. Fallback chain with mandatory reporting</h2>
+<p><strong>Chosen</strong>: UI -&gt; agy -&gt; built-in search, every step recorded and reported. <strong>Rejected</strong>: silent agy fallback (defeats the project's purpose), stop-and-ask-only (too fragile for unattended research). <strong>Why</strong>: continuity without hidden cost. The owner sees quota spend the moment it happens.</p>
+<h2>6. Pacing: serialized + 3s gap, no hard cap</h2>
+<p><strong>Chosen</strong>: one query at a time, +3s after each completed query. <strong>Rejected</strong>: 20-30s artificial throttle and a 100/day hard cap. <strong>Why</strong>: the natural round-trip (generate, render, extract) is already the throttle; over-throttling wastes time without adding safety. The limit detector plus fallback chain are the safety valves instead.</p>
+<h2>7. Quota reporting: error detection + local counter</h2>
+<p><strong>Why</strong>: the Gemini UIs expose no numeric remaining-quota. Limit errors are the honest signal; a local counter replaces the trend view the paid API used to give.</p>
+<h2>8. Hard deadlines everywhere</h2>
+<p><strong>Chosen</strong>: 180s operation deadline, 150s per wait, 15s CDP connect, 300s pi request timeout. <strong>Why</strong>: a hung Google must never stall a session. Worst case is a structured failure with a screenshot, never silence. The pi-side 60s default was identified as a trap: it would cut off legitimate long queries.</p>
+<h2>9. Provenance in every payload</h2>
+<p><strong>Chosen</strong>: <code>source</code> + <code>extraction</code> on every tool result; <code>record_fallback</code> for out-of-band paths; skill must state the source in the final reply. <strong>Why</strong>: the transcript, the usage counter, and the human summary must agree on where an answer came from. Nothing implicit.</p>
+<h2>10. One skill, two modes; old skill retired</h2>
+<p><strong>Chosen</strong>: single <code>up-google-researcher-mcp</code> skill (ui-first default, agy-only mode); <code>gemini-researcher</code> removed after the new path was verified. <strong>Why</strong>: one entry point, one contract; agy survives as an internal fallback and as an explicit mode, not as a parallel skill.</p>
+</main>
+<footer>Generated from <code>guides/</code> by <code>scripts/build-docs.mjs</code>. Edit the markdown, re-run the script.</footer>
+</body>
+</html>

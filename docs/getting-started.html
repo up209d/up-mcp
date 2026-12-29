@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>up-google-researcher-mcp - Getting started</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <a href="index.html">Home</a>
+      <a href="getting-started.html" class="active">Getting started</a>
+      <a href="usage.html">Usage</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+      <a href="design-decisions.html">Design decisions</a>
+</nav>
+<main>
+<h1>Getting started</h1>
+<h2>Requirements</h2>
+<ul>
+<li>Node.js 20 or newer</li>
+<li>Google Chrome (stable) installed</li>
+<li>A Google account with access to the Gemini web app</li>
+<li>pi (for the MCP server and the skill), or any MCP client</li>
+</ul>
+<h2>First-time setup</h2>
+<ol>
+<li><strong>Install dependencies</strong></li>
+</ol>
+<p>   ``<code>bash    git clone &lt;this repo&gt; &amp;&amp; cd up-google-researcher-mcp    npm install    </code>``</p>
+<ol>
+<li><strong>Register the MCP server</strong></li>
+</ol>
+<p>   ``<code>bash    pi mcp add up-google-researcher-mcp -- $(which node) "$PWD/src/server.mjs"    </code>``</p>
+<p>   Then edit <code>~/.pi/agent/mcp.json</code> and add two fields to the new entry:</p>
+<p>   ``<code>json    "exposure": "direct",    "timeout": 300    </code>``</p>
+<p>   <code>direct</code> makes the tools callable like built-in tools. <code>timeout: 300</code> matters: pi's    default per-request timeout is 60s, which would cut off legitimate 2-3 minute    research queries.</p>
+<ol>
+<li><strong>Log into Google (the only headed moment)</strong></li>
+</ol>
+<p>   ``<code>bash    node src/chrome-manager.mjs setup    </code>``</p>
+<p>   This opens a visible Chrome window with <code>gemini.google.com</code> and    <code>aistudio.google.com</code>. Log into Google in that window - in *that* window, not your    daily browser. The dedicated instance uses its own profile directory, so your daily    sessions are untouched.</p>
+<ol>
+<li><strong>Verify and go headless</strong></li>
+</ol>
+<p>   ``<code>bash    node src/chrome-manager.mjs verify    # expect loggedIn: true    node src/chrome-manager.mjs restart   # stop headed, start headless in background    </code>``</p>
+<p>   From now on the instance always runs headless (<code>--headless=new</code>, UA override,    AutomationControlled disabled). No window, no focus stealing, ever again - unless you    run <code>setup</code> again.</p>
+<ol>
+<li><strong>Install the skill</strong></li>
+</ol>
+<p>   Copy <code>SKILL.md</code> from this repo (or the copy under <code>~/.pi/agent/skills/</code>) into your    skills directory so <code>/skill:up-google-researcher-mcp</code> works.</p>
+<h2>Day-to-day commands</h2>
+<table><thead><tr><th><code>node src/chrome-manager.mjs status</code></th><th>Is the dedicated Chrome up?</th></tr></thead><tbody><tr><td><code>node src/chrome-manager.mjs start</code></td><td>Start headless if down</td></tr><tr><td><code>node src/chrome-manager.mjs verify</code></td><td>Check Google login cookies</td></tr><tr><td><code>node src/chrome-manager.mjs restart</code></td><td>Stop + start headless</td></tr><tr><td><code>node src/chrome-manager.mjs stop</code></td><td>Stop the instance</td></tr><tr><td><code>node src/chrome-manager.mjs setup</code></td><td>One-time headed login window</td></tr></tbody></table>
+<h2>Setting up on another machine</h2>
+<ol>
+<li>Clone + <code>npm install</code>.</li>
+<li><code>pi mcp add</code> with <strong>that machine's</strong> node path; add <code>exposure</code> and <code>timeout</code> as above.</li>
+<li>Chrome detection: macOS and Windows use fixed install paths, Linux resolves</li>
+</ol>
+<p>   <code>google-chrome</code> from PATH. Override with <code>UGR_CHROME_BIN=/path/to/chrome</code>.</p>
+<ol>
+<li>Run <code>setup</code> and log in fresh on that machine.</li>
+</ol>
+<p>The Chrome profile is <strong>not portable between machines</strong> on purpose: Google cookies should not be cloned across devices, and a fresh login per machine keeps account risk low. Everything else (code, docs, skill) travels with the repo.</p>
+<h2>State layout</h2>
+<p>State lives outside the repo, in <code>~/.pi/agent/up-google-researcher-mcp-state/</code>:</p>
+<table><thead><tr><th><code>chrome-profile/</code></th><th>Dedicated Chrome profile, including Google cookies. Never commit.</th></tr></thead><tbody><tr><td><code>usage.json</code></td><td>Query and fallback counter, limit events</td></tr><tr><td><code>chrome-version.log</code></td><td>Chrome version + timestamp on every attach (update-drift history)</td></tr><tr><td><code>last-failure.png</code></td><td>Screenshot of the most recent failed extraction, for post-mortems</td></tr><tr><td><code>last-gemini-done</code></td><td>Timestamp enforcing the +3s pacing gap</td></tr></tbody></table>
+<p>The repo holds code only. <code>.gitignore</code> excludes <code>node_modules/</code> and logs.</p>
+</main>
+<footer>Generated from <code>guides/</code> by <code>scripts/build-docs.mjs</code>. Edit the markdown, re-run the script.</footer>
+</body>
+</html>

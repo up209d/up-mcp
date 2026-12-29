@@ -4,17 +4,19 @@ Research without burning paid API quota: asks Google's Gemini web UI through a d
 logged-in, **headless** Chrome - owned code end to end. agy CLI and built-in search exist
 only as reported fallbacks.
 
-**Docs site**: `docs/` is a GitHub Pages source (Jekyll, no build step). Enable it with
-Settings -> Pages -> Deploy from a branch -> `main` / `/docs`.
+**Docs site**: `docs/` is a self-contained static site (plain HTML, no Jekyll, no build
+step on GitHub's side). Markdown sources live in `guides/`; regenerate the site with
+`node scripts/build-docs.mjs` after editing them. Enable with Settings -> Pages ->
+Deploy from a branch -> `main` / `/docs`.
 
-| Doc | Contents |
-| --- | --- |
-| [docs/index.md](docs/index.md) | Overview, tool table, quick start, publishing |
-| [docs/getting-started.md](docs/getting-started.md) | Setup, login, new machines, state layout |
-| [docs/usage.md](docs/usage.md) | Skill modes, tools, fallback chain, source attribution |
-| [docs/architecture.md](docs/architecture.md) | Components, extraction layers, timeouts, pacing |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | Symptoms, causes, fixes |
-| [docs/design-decisions.md](docs/design-decisions.md) | The audit trail of every choice |
+| Guide (source) | Site page | Contents |
+| --- | --- | --- |
+| [guides/index.md](guides/index.md) | [docs/index.html](docs/index.html) | Overview, tool table, quick start, publishing |
+| [guides/getting-started.md](guides/getting-started.md) | [docs/getting-started.html](docs/getting-started.html) | Setup, login, new machines, state layout |
+| [guides/usage.md](guides/usage.md) | [docs/usage.html](docs/usage.html) | Skill modes, tools, fallback chain, source attribution |
+| [guides/architecture.md](guides/architecture.md) | [docs/architecture.html](docs/architecture.html) | Components, extraction layers, timeouts, pacing |
+| [guides/troubleshooting.md](guides/troubleshooting.md) | [docs/troubleshooting.html](docs/troubleshooting.html) | Symptoms, causes, fixes |
+| [guides/design-decisions.md](guides/design-decisions.md) | [docs/design-decisions.html](docs/design-decisions.html) | The audit trail of every choice |
 
 ## Quick start
 

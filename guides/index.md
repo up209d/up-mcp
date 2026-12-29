@@ -57,11 +57,12 @@ Then in pi: `/skill:up-google-researcher-mcp` and ask a question.
 
 ## Publishing this site
 
-GitHub Pages builds this folder with Jekyll:
+The site in `docs/` is plain static HTML - no Jekyll, no build step on GitHub's side:
 
-1. Push the repo to GitHub.
-2. Settings -> Pages -> Source: **Deploy from a branch**, Branch: `main`, folder: `/docs`.
-3. Save. The site appears at `https://<user>.github.io/<repo>/` within a minute or two.
+1. Edit the markdown sources in `guides/`.
+2. Regenerate: `node scripts/build-docs.mjs` (writes `docs/*.html` + `style.css`).
+3. Commit both. GitHub Pages then just serves the folder.
 
-Alternative: push the contents of `docs/` to a `gh-pages` branch and select that branch
-instead. The `docs/` folder from `main` is simpler and keeps docs and code in one history.
+Enable it once: Settings -> Pages -> Source: **Deploy from a branch**, Branch: `main`,
+folder: `/docs`. The site appears at `https://<user>.github.io/<repo>/` within a minute
+or two. Any other static host works too, since the folder is self-contained HTML.

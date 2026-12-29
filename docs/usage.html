@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>up-google-researcher-mcp - Usage</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <a href="index.html">Home</a>
+      <a href="getting-started.html">Getting started</a>
+      <a href="usage.html" class="active">Usage</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+      <a href="design-decisions.html">Design decisions</a>
+</nav>
+<main>
+<h1>Usage</h1>
+<h2>The skill</h2>
+<p><code>/skill:up-google-researcher-mcp</code> is hard-gated: hidden from the model, invoked manually. It has two modes:</p>
+<ul>
+<li><strong>ui-first</strong> (default): try the Gemini web UI first, fall back to agy, then to built-in</li>
+</ul>
+<p>  search. Every fallback is reported, never silent.</p>
+<ul>
+<li><strong>agy-only</strong>: the old behavior - run the Antigravity CLI directly, with its quota gate</li>
+</ul>
+<p>  (ask the user before spending quota when remaining is under 10%).</p>
+<h2>The MCP tools</h2>
+<table><thead><tr><th><code>gemini_ask</code></th><th><code>prompt</code>, optional <code>target</code> (<code>gemini</code> or <code>aistudio</code>)</th><th><code>{ source, extraction, limited, answer, reason }</code>, or an image block when DOM extraction failed</th></tr></thead><tbody><tr><td><code>web_search</code></td><td><code>query</code></td><td><code>{ source, text }</code> markdown results, or image on challenge</td></tr><tr><td><code>fetch_page</code></td><td><code>url</code>, optional <code>screenshot</code></td><td><code>{ source, text }</code> or image block</td></tr><tr><td><code>record_fallback</code></td><td><code>source</code> (<code>agy</code> / <code>built-in-search</code>), optional <code>status</code></td><td>confirmation; logs into the usage counter</td></tr><tr><td><code>report_usage</code></td><td>-</td><td>per-hour/day counts for UI queries and each fallback, limit events</td></tr></tbody></table>
+<p>Every payload carries provenance:</p>
+<ul>
+<li><code>source</code>: <code>gemini-app</code>, <code>aistudio</code>, <code>google-chrome-search</code>, <code>chrome-page</code></li>
+<li><code>extraction</code>: <code>dom</code> (structured or geometry text) or <code>vision</code> (image returned for the</li>
+</ul>
+<p>  model to read)</p>
+<p>The skill requires the final research reply to state the source, for example:</p>
+<blockquote><p>source: gemini-app (dom)</p></blockquote>
+<p>or, when a fallback answered:</p>
+<blockquote><p>source: agy fallback (quota 88%)</p></blockquote>
+<h2>Fallback chain</h2>
+<ol>
+<li><strong>Gemini UI</strong> via <code>gemini_ask</code>.</li>
+<li><strong>agy CLI</strong> - only with reporting: the skill runs <code>agy usage</code>, respects the sub-10%</li>
+</ol>
+<p>   confirmation gate, and calls <code>record_fallback({source: "agy"})</code>.</p>
+<ol>
+<li><strong>Built-in web search</strong> - also recorded via <code>record_fallback({source: "built-in-search"})</code>.</li>
+</ol>
+<p>Silent fallbacks to agy were rejected on purpose: the whole project exists to stop quietly burning expensive quota.</p>
+<h2>Limit and error handling</h2>
+<ul>
+<li>The UI reports <code>limited: true</code> when a limit banner is detected in the page text. The</li>
+</ul>
+<p>  skill surfaces it and moves down the chain.</p>
+<ul>
+<li>Operation-level failures return <code>{ ok: false, reason }</code> with a reason such as</li>
+</ul>
+<p>  <code>composer-not-found</code>, <code>send-failed</code>, <code>extraction-failed</code>, or <code>error: &lt;message&gt;</code>, plus a   screenshot saved to <code>last-failure.png</code> in the state dir.</p>
+<ul>
+<li>Hard deadline: a whole <code>gemini_ask</code> operation never runs past 180 seconds, no matter</li>
+</ul>
+<p>  what Google does.</p>
+<h2>Pacing</h2>
+<p>Queries are strictly serialized and spaced by at least 3 seconds after each completed query. There is no hard daily cap; the limit-error detector plus the fallback chain are the safety valves. If Google ever pushes back, it shows up as a <code>limited</code> report rather than silent failure.</p>
+<h2>Tips</h2>
+<ul>
+<li>Keep prompts specific; the skill's contract is a short structured summary, not prose.</li>
+<li>For follow-ups, refine the query instead of asking for verbose output.</li>
+<li><code>target: "aistudio"</code> is available but the Gemini app is the default and the one that is</li>
+</ul>
+<p>  actively maintained against DOM changes.</p>
+</main>
+<footer>Generated from <code>guides/</code> by <code>scripts/build-docs.mjs</code>. Edit the markdown, re-run the script.</footer>
+</body>
+</html>

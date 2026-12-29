@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>up-google-researcher-mcp - Troubleshooting</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <a href="index.html">Home</a>
+      <a href="getting-started.html">Getting started</a>
+      <a href="usage.html">Usage</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="troubleshooting.html" class="active">Troubleshooting</a>
+      <a href="design-decisions.html">Design decisions</a>
+</nav>
+<main>
+<h1>Troubleshooting</h1>
+<p>Symptoms ordered by how often they actually happen. Each entry lists the cause and the fix.</p>
+<h2><code>reason: "composer-not-found"</code></h2>
+<p><strong>Cause</strong>: fresh profiles land on an onboarding screen ("Try your new agent" -&gt; "Let's get started"), or the composer is still mounting. The finder retries for ~20s and re-dismisses onboarding before giving up.</p>
+<p><strong>Fix</strong>: rerun once - it is usually transient. If persistent, check <code>last-failure.png</code> in the state dir; if it shows a consent or sign-in page instead of the chat UI, run <code>chrome-manager.mjs verify</code> and re-<code>setup</code> if the session expired.</p>
+<h2><code>reason: "extraction-failed"</code> (with a screenshot)</h2>
+<p><strong>Cause</strong>: the answer rendered in a shape none of the extraction layers recognize - most commonly a plain-text answer that skips the markdown wrapper, or a Google UI redesign.</p>
+<p><strong>Fix</strong>: nothing to do for this query - the screenshot goes to the vision layer and the model reads the answer from it. If it happens often, check whether <code>div.markdown</code> / <code>message-content</code> still exist in the page; update <code>RESPONSE_CONTAINERS</code> in <code>src/gemini.mjs</code>.</p>
+<h2><code>reason: "send-failed"</code></h2>
+<p><strong>Cause</strong>: Enter did not submit and no send button was found - usually a changed composer or a modal blocking input.</p>
+<p><strong>Fix</strong>: look at <code>last-failure.png</code>. A modal means dismiss-or-relogin territory; a changed composer means the <code>COMPOSERS</code> selector list needs an update.</p>
+<h2><code>limited: true</code> in a payload</h2>
+<p><strong>Cause</strong>: a limit banner was detected in the page text (quota reached, rate limit, "try again later").</p>
+<p><strong>Fix</strong>: expected behavior, not a bug. The skill moves to the agy fallback with reporting. Check <code>report_usage</code> for the limit-event history. If limits arrive quickly and repeatedly, pacing may need tightening (the <code>MIN_GAP_MS</code> constant in <code>src/gemini.mjs</code>).</p>
+<h2>Chrome will not start / CDP probe fails</h2>
+<p><strong>Cause</strong>: port 9333 occupied by a stale instance, profile lock from a killed run, or the Chrome binary moved.</p>
+<p><strong>Fix</strong>:</p>
+<pre><code>node src/chrome-manager.mjs stop     # pkill by debug-port match
+node src/chrome-manager.mjs start</code></pre>
+<p>If a profile lock persists, remove <code>SingletonLock</code> inside <code>~/.pi/agent/up-google-researcher-mcp-state/chrome-profile/</code>.</p>
+<h2>Queries feel slow</h2>
+<p><strong>Cause</strong>: usually legitimate - generation time for long answers, plus the serialized 3s pacing gap.</p>
+<p><strong>Check</strong>: <code>chrome-version.log</code> for a recent Chrome update (update-related slowness is rare but real), and <code>report_usage</code> for how many queries ran in the window.</p>
+<h2>Search returns a screenshot instead of results</h2>
+<p><strong>Cause</strong>: Google served a challenge or CAPTCHA page to the search scrape.</p>
+<p><strong>Fix</strong>: the vision layer reports what it sees. If it is a real CAPTCHA, the account may need a manual visit in the headed instance (<code>setup</code> mode) to clear it. Consider the engine fallback chain (not yet implemented) if this becomes routine.</p>
+<h2>pi cuts off queries at ~60 seconds</h2>
+<p><strong>Cause</strong>: the MCP entry in <code>~/.pi/agent/mcp.json</code> is missing <code>"timeout": 300</code>.</p>
+<p><strong>Fix</strong>: add it, then <code>/reload</code> in pi.</p>
+<h2>New MCP tools do not appear in a session</h2>
+<p><strong>Fix</strong>: <code>/reload</code> or restart pi. Tool declarations refresh on session reload, not mid-session.</p>
+</main>
+<footer>Generated from <code>guides/</code> by <code>scripts/build-docs.mjs</code>. Edit the markdown, re-run the script.</footer>
+</body>
+</html>
