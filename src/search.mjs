@@ -34,10 +34,10 @@ export async function webSearch(query) {
       }).filter((r) => r.url.startsWith('http'))
     );
     if (!results.length) {
-      return { ok: false, reason: 'no-results-possible-challenge', screenshot: await page.screenshot() };
+      return { ok: false, source: 'google-chrome-search', reason: 'no-results-possible-challenge', screenshot: await page.screenshot() };
     }
     const text = results.map((r) => `- [${r.title}](${r.url})\n  ${r.snippet}`).join('\n');
-    return { ok: true, text };
+    return { ok: true, source: 'google-chrome-search', text };
   });
 }
 
@@ -45,8 +45,8 @@ export async function fetchPage(url, screenshot = false) {
   return withPage(async (page) => {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.waitForTimeout(2000);
-    if (screenshot) return { ok: true, screenshot: await page.screenshot() };
+    if (screenshot) return { ok: true, source: 'chrome-page', screenshot: await page.screenshot() };
     const text = (await page.locator('body').innerText().catch(() => ''))?.slice(0, 20_000);
-    return { ok: true, text };
+    return { ok: true, source: 'chrome-page', text };
   });
 }

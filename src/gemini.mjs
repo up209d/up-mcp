@@ -155,6 +155,7 @@ async function enforcePacing() {
 
 export async function geminiAsk(prompt, target = 'gemini') {
   await enforcePacing();
+  const source = target === 'aistudio' ? 'aistudio' : 'gemini-app';
   const url = target === 'aistudio'
     ? 'https://aistudio.google.com/prompts/new_chat'
     : 'https://gemini.google.com/app';
@@ -178,7 +179,7 @@ export async function geminiAsk(prompt, target = 'gemini') {
 
       const composer = await findComposer(page);
       if (!composer) {
-        return { ok: false, reason: 'composer-not-found', screenshot: await page.screenshot() };
+        return { ok: false, source, extraction: 'none', reason: 'composer-not-found', screenshot: await page.screenshot() };
       }
       await composer.click();
       await page.keyboard.type(prompt, { delay: 15 });
@@ -193,7 +194,7 @@ export async function geminiAsk(prompt, target = 'gemini') {
         if (!sent2) {
           const shot = await page.screenshot();
           writeFileSync(join(STATE_DIR, 'last-failure.png'), shot);
-          return { ok: false, reason: 'send-failed', screenshot: shot };
+          return { ok: false, source, extraction: 'none', reason: 'send-failed', screenshot: shot };
         }
       }
 
@@ -203,15 +204,15 @@ export async function geminiAsk(prompt, target = 'gemini') {
       const limited = LIMIT_RE.test(pageText);
       writeFileSync(PACING_FILE, String(Date.now()));
 
-      if (text) return { ok: true, limited, text };
+      if (text) return { ok: true, source, extraction: 'dom', limited, text };
       const shot = await page.screenshot();
       writeFileSync(join(STATE_DIR, 'last-failure.png'), shot);
-      return { ok: false, limited, reason: 'extraction-failed', screenshot: shot };
+      return { ok: false, source, extraction: 'vision', limited, reason: 'extraction-failed', screenshot: shot };
     } catch (e) {
       // Google hanging or any page error becomes a structured failure, not a hang.
       const shot = await page.screenshot().catch(() => null);
       if (shot) writeFileSync(join(STATE_DIR, 'last-failure.png'), shot);
-      return { ok: false, limited: false, reason: `error: ${e.message}`, screenshot: shot ?? undefined };
+      return { ok: false, source, extraction: 'none', limited: false, reason: `error: ${e.message}`, screenshot: shot ?? undefined };
     } finally {
       // Work tab stays open on purpose: one tab total, reused by every query.
     }

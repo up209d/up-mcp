@@ -37,12 +37,24 @@ server.registerTool('gemini_ask', {
   if (result.screenshot) {
     record('gemini_ask', result.limited ? 'limit' : result.ok ? 'vision-fallback' : 'failed');
     return imageResult(
-      `gemini_ask(${target ?? 'gemini'}): DOM extraction failed${result.limited ? ' and a LIMIT message was detected' : ''}. Read the screenshot below.`,
+      JSON.stringify({
+        source: result.source,
+        extraction: 'vision',
+        limited: result.limited,
+        reason: result.reason ?? null,
+        note: 'DOM extraction failed; read the screenshot below',
+      }),
       result.screenshot,
     );
   }
   record('gemini_ask', result.limited ? 'limit' : 'ok');
-  return textResult({ limited: result.limited, answer: result.text ?? null, reason: result.reason ?? null });
+  return textResult({
+    source: result.source,
+    extraction: result.extraction ?? 'dom',
+    limited: result.limited,
+    answer: result.text ?? null,
+    reason: result.reason ?? null,
+  });
 });
 
 server.registerTool('web_search', {
@@ -63,6 +75,17 @@ server.registerTool('fetch_page', {
   const r = await fetchPage(url, screenshot);
   record('fetch_page', r.ok ? 'ok' : 'failed');
   return r.screenshot ? imageResult(`fetch_page(${url}) screenshot:`, r.screenshot) : textResult(r);
+});
+
+server.registerTool('record_fallback', {
+  description: 'Record a research fallback use (agy CLI or built-in web search) in the local usage counter, so fallback consumption shows up alongside UI queries.',
+  inputSchema: {
+    source: z.enum(['agy', 'built-in-search']).describe('Which fallback path produced the answer'),
+    status: z.enum(['ok', 'failed', 'limit']).optional(),
+  },
+}, async ({ source, status }) => {
+  record(`fallback:${source}`, status ?? 'ok');
+  return textResult({ recorded: `fallback:${source}` });
 });
 
 server.registerTool('report_usage', {

@@ -33,9 +33,12 @@ export function report() {
   const inWindow = (from) => events.filter((e) => e.ts >= from);
   const count = (list, tool) => list.filter((e) => e.tool === tool).length;
   const limits = events.filter((e) => e.status === 'limit');
+  const fallbacks = (list) =>
+    list.filter((e) => e.tool.startsWith('fallback:'))
+      .reduce((acc, e) => { acc[e.tool.slice('fallback:'.length)] = (acc[e.tool.slice('fallback:'.length)] ?? 0) + 1; return acc; }, {});
   return {
-    lastHour: { gemini_ask: count(inWindow(hourAgo), 'gemini_ask'), total: inWindow(hourAgo).length },
-    lastDay: { gemini_ask: count(inWindow(dayAgo), 'gemini_ask'), total: inWindow(dayAgo).length },
+    lastHour: { gemini_ask: count(inWindow(hourAgo), 'gemini_ask'), total: inWindow(hourAgo).length, fallbacks: fallbacks(inWindow(hourAgo)) },
+    lastDay: { gemini_ask: count(inWindow(dayAgo), 'gemini_ask'), total: inWindow(dayAgo).length, fallbacks: fallbacks(inWindow(dayAgo)) },
     limitEvents: limits.length,
     lastLimitAt: limits.length ? new Date(limits[limits.length - 1].ts).toISOString() : null,
   };
