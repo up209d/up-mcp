@@ -1,0 +1,10 @@
+{
+  "name": "pi-auto-pilot-loop",
+  "version": "1.2.1",
+  "private": true,
+  "description": "Pi extension that keeps re-asking a question while the agent acts autonomously",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
